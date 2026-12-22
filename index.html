@@ -1,1 +1,147 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChessKing — Play, Analyze & Master</title>
+  <script src="https://tailwindcss.com"></script>
+  <script src="https://cloudflare.com"></script>
+  <style>
+    body { background-color: #070b14; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; }
+    .gold-gradient { background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 50%, #d97706 100%); }
+    .diamond-gradient { background: linear-gradient(135deg, #38bdf8 0%, #818cf8 50%, #c084fc 100%); }
+    .sq-light { background-color: #1e293b; }
+    .sq-dark { background-color: #0f172a; }
+    .sq-selected { box-shadow: inset 0 0 0 3px #fbbf24; background-color: rgba(251, 191, 36, 0.25) !important; }
+    .sq-hint { position: relative; }
+    .sq-hint::after {
+      content: ''; position: absolute; width: 14px; height: 14px; border-radius: 50%;
+      background: rgba(251, 191, 36, 0.65); top: 50%; left: 50%; transform: translate(-50%, -50%);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
 
+  <!-- Ülemine menüü -->
+  <header class="border-b border-amber-500/20 bg-[#0a0f1d] sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <span class="text-3xl text-amber-400">♔</span>
+        <div>
+          <h1 class="text-xl font-extrabold tracking-wide text-amber-400">CHESSKING</h1>
+          <p class="text-xs text-slate-400">Elo: <span id="userElo" class="text-amber-300 font-bold">1240</span> • Plan: <span id="currentPlanBadge" class="uppercase font-bold text-slate-300">FREE</span></p>
+        </div>
+      </div>
+
+      <nav class="flex flex-wrap gap-2 text-sm font-semibold">
+        <button onclick="switchTab('play')" id="btn-play" class="px-4 py-2 rounded-lg bg-amber-500 text-black">♟️ Play & Analyze</button>
+        <button onclick="switchTab('puzzles')" id="btn-puzzles" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">🧩 Puzzles</button>
+        <button onclick="switchTab('leaderboard')" id="btn-leaderboard" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">🏆 Leaderboard</button>
+        <button onclick="switchTab('pricing')" id="btn-pricing" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-400 border border-amber-500/30">👑 Premium & Diamond</button>
+        <button onclick="switchTab('admin')" id="btn-admin" class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-sky-400 border border-sky-500/30">📊 Admin</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto w-full px-4 py-6 flex-1">
+
+    <!-- 1. MÄNG JA ANALÜÜS -->
+    <section id="tab-play" class="grid lg:grid-cols-12 gap-6">
+      <div class="lg:col-span-7 flex flex-col items-center bg-[#0c1324] border border-amber-500/20 rounded-2xl p-4 shadow-2xl">
+        <div class="w-full max-w-[480px] flex justify-between items-center mb-3">
+          <div>
+            <div class="text-sm font-bold text-white">ChessKing Engine <span class="text-xs text-amber-400">(1500 Elo)</span></div>
+            <div id="gameStatus" class="text-xs text-slate-400">Your turn (White)</div>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="resetGame()" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">New Game</button>
+            <button onclick="runGameReview()" class="px-3 py-1.5 text-xs font-bold rounded-lg gold-gradient text-black shadow">✨ Analyze Game</button>
+          </div>
+        </div>
+
+        <div id="board" class="grid grid-cols-8 w-full max-w-[480px] aspect-square border-2 border-amber-500/50 rounded-lg overflow-hidden select-none"></div>
+
+        <div class="w-full max-w-[480px] flex justify-between items-center mt-3">
+          <div class="text-sm font-bold text-white">You <span class="text-xs text-amber-400">(1240 Elo)</span></div>
+          <span class="text-xs text-slate-400">Click piece to move</span>
+        </div>
+      </div>
+
+      <!-- Analüüsi paneel -->
+      <div class="lg:col-span-5 flex flex-col gap-4">
+        <div class="bg-[#0c1324] border border-amber-500/20 rounded-2xl p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-lg font-bold text-amber-400">Game Analysis</h2>
+            <span id="accuracyBadge" class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">Accuracy: --%</span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 text-center text-xs mb-4">
+            <div class="p-2.5 rounded-xl bg-cyan-950/60 border border-cyan-500/30">
+              <div class="text-cyan-400 font-extrabold text-base" id="stat-brilliant">0</div>
+              <div class="text-slate-300">!! Brilliant</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-blue-950/60 border border-blue-500/30">
+              <div class="text-blue-400 font-extrabold text-base" id="stat-great">0</div>
+              <div class="text-slate-300">! Great Move</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-emerald-950/60 border border-emerald-500/30">
+              <div class="text-emerald-400 font-extrabold text-base" id="stat-best">0</div>
+              <div class="text-slate-300">★ Best Move</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-teal-950/50 border border-teal-500/20">
+              <div class="text-teal-300 font-extrabold text-base" id="stat-good">0</div>
+              <div class="text-slate-300">✓ Good Move</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-amber-950/60 border border-amber-500/30">
+              <div class="text-amber-400 font-extrabold text-base" id="stat-mistake">0</div>
+              <div class="text-slate-300">? Mistake</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-rose-950/60 border border-rose-500/30">
+              <div class="text-rose-400 font-extrabold text-base" id="stat-blunder">0</div>
+              <div class="text-slate-300">?? Blunder</div>
+            </div>
+          </div>
+
+          <h3 class="text-xs uppercase tracking-wider text-slate-400 font-bold mb-2">Move-by-Move Review</h3>
+          <div id="moveList" class="h-56 overflow-y-auto space-y-1.5 pr-1 text-sm bg-[#070b14] p-3 rounded-xl border border-slate-800">
+            <p class="text-slate-500 text-xs">Make a move on the board to see real-time classification...</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. PUZZLES -->
+    <section id="tab-puzzles" class="hidden bg-[#0c1324] border border-amber-500/20 rounded-2xl p-6 max-w-2xl mx-auto">
+      <h2 class="text-2xl font-bold text-amber-400 mb-2">🧩 Daily Tactical Puzzle</h2>
+      <p class="text-slate-300 text-sm mb-4">White to move and win material! Find the best tactical continuation.</p>
+      <div class="p-4 rounded-xl bg-[#070b14] border border-amber-500/30">
+        <p class="font-mono text-amber-300 text-sm mb-3">White Queen on d1, Bishop on c4 vs Black King on g8, Rook on f7.</p>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="checkPuzzle(true)" class="px-4 py-2 rounded-lg gold-gradient text-black font-bold text-sm">1. Bxf7+ (Check!)</button>
+          <button onclick="checkPuzzle(false)" class="px-4 py-2 rounded-lg bg-slate-800 text-slate-200 font-bold text-sm">1. Nf3</button>
+          <button onclick="checkPuzzle(false)" class="px-4 py-2 rounded-lg bg-slate-800 text-slate-200 font-bold text-sm">1. O-O</button>
+        </div>
+        <p id="puzzleFeedback" class="mt-3 text-sm font-bold"></p>
+      </div>
+    </section>
+
+    <!-- 3. LEADERBOARD -->
+    <section id="tab-leaderboard" class="hidden bg-[#0c1324] border border-amber-500/20 rounded-2xl p-6 max-w-3xl mx-auto">
+      <h2 class="text-2xl font-bold text-amber-400 mb-4">🏆 Global ChessKing Leaderboard</h2>
+      <table class="w-full text-left text-sm">
+        <thead class="text-xs uppercase text-slate-400 border-b border-slate-800">
+          <tr><th class="py-3">Rank</th><th>Player</th><th>Country</th><th>Tier</th><th class="text-right">Elo</th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-800">
+          <tr><td class="py-3 font-bold text-amber-400">#1</td><td class="font-bold">GrandMaster_EE</td><td>🇪🇪 Estonia</td><td><span class="px-2 py-0.5 rounded text-xs diamond-gradient text-black font-bold">DIAMOND</span></td><td class="text-right font-mono font-bold text-amber-300">2485</td></tr>
+          <tr><td class="py-3 font-bold text-slate-300">#2</td><td class="font-bold">NordicKnight</td><td>🇫🇮 Finland</td><td><span class="px-2 py-0.5 rounded text-xs gold-gradient text-black font-bold">PREMIUM</span></td><td class="text-right font-mono font-bold text-amber-300">2390</td></tr>
+          <tr><td class="py-3 font-bold text-amber-600">#3</td><td class="font-bold">BalticQueen</td><td>🇱🇻 Latvia</td><td><span class="px-2 py-0.5 rounded text-xs diamond-gradient text-black font-bold">DIAMOND</span></td><td class="text-right font-mono font-bold text-amber-300">2312</td></tr>
+          <tr><td class="py-3 text-slate-400">#4</td><td class="font-bold">You (ChessKing)</td><td>🇪🇪 Estonia</td><td id="lbPlan" class="text-xs text-slate-400">FREE</td><td class="text-right font-mono font-bold text-amber-300">1240</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 4. PRICING (FREE / 0.99€ / 2.99€) -->
+    <section id="tab-pricing" class="hidden max-w-5xl mx-auto">
+      <div class="text-center mb-8">
+        <h2 class="text-3xl font-extrabold text-amber-400">Upgrade Your ChessKing Membership</h2>
